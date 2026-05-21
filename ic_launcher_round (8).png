@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ValorantVoiceChanger" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Primary -->
+        <item name="colorPrimary">@color/valorant_red</item>
+        <item name="colorPrimaryVariant">@color/valorant_dark_red</item>
+        <item name="colorOnPrimary">@color/text_primary</item>
+
+        <!-- Secondary -->
+        <item name="colorSecondary">@color/valorant_red</item>
+        <item name="colorSecondaryVariant">@color/valorant_dark_red</item>
+        <item name="colorOnSecondary">@color/text_primary</item>
+
+        <!-- Background -->
+        <item name="android:colorBackground">@color/bg_dark</item>
+        <item name="colorSurface">@color/bg_surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+
+        <!-- Status/nav bar -->
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

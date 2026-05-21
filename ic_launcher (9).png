@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <color name="valorant_red">#FF4655</color>
+    <color name="valorant_dark_red">#CC2233</color>
+    <color name="deactivate_color">#1E8449</color>
+    <color name="live_red">#FF4655</color>
+
+    <!-- Backgrounds -->
+    <color name="bg_dark">#0F0E0E</color>
+    <color name="bg_card">#1A1A1A</color>
+    <color name="bg_surface">#222222</color>
+
+    <!-- Text -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#AAAAAA</color>
+    <color name="text_hint">#666666</color>
+
+    <!-- Chip -->
+    <color name="chip_selected">#FF4655</color>
+    <color name="chip_unselected">#333333</color>
+</resources>

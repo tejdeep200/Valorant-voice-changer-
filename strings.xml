@@ -1,0 +1,203 @@
+package com.valorant.voicechanger
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.animation.AnimationUtils
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+
+class MainActivity : AppCompatActivity() {
+
+    // ── Audio engine ─────────────────────────────────────────────────────────
+    private val audioProcessor = AudioProcessor()
+
+    // ── State ────────────────────────────────────────────────────────────────
+    private var isActive = false
+    private var selectedAgent: Agent? = null
+
+    // ── UI refs ──────────────────────────────────────────────────────────────
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var activateBtn: MaterialButton
+    private lateinit var statusText: TextView
+    private lateinit var agentInfoText: TextView
+    private lateinit var voiceDescText: TextView
+    private lateinit var volumeBar: ProgressBar
+    private lateinit var filterChipGroup: ChipGroup
+    private lateinit var adapter: AgentAdapter
+
+    // Volume meter updater
+    private val handler = Handler(Looper.getMainLooper())
+    private val volumeUpdater = object : Runnable {
+        override fun run() {
+            val level = (audioProcessor.volumeLevel * 100).toInt()
+            volumeBar.progress = level
+            if (isActive) handler.postDelayed(this, 60)
+        }
+    }
+
+    // ── Permission launcher ──────────────────────────────────────────────────
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            Toast.makeText(this, "🎤 Mic permission granted!", Toast.LENGTH_SHORT).show()
+            tryActivate()
+        } else {
+            Toast.makeText(
+                this,
+                "Microphone permission is required for voice changing.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        bindViews()
+        setupRoleFilter()
+        setupRecyclerView()
+        setupActivateButton()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isActive) deactivate()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(volumeUpdater)
+        audioProcessor.stop()
+    }
+
+    // ── View setup ────────────────────────────────────────────────────────────
+
+    private fun bindViews() {
+        recyclerView    = findViewById(R.id.agentRecyclerView)
+        activateBtn     = findViewById(R.id.activateButton)
+        statusText      = findViewById(R.id.statusText)
+        agentInfoText   = findViewById(R.id.agentInfoText)
+        voiceDescText   = findViewById(R.id.voiceDescText)
+        volumeBar       = findViewById(R.id.volumeBar)
+        filterChipGroup = findViewById(R.id.filterChipGroup)
+    }
+
+    private fun setupRoleFilter() {
+        val roles = listOf("All", "Duelist", "Sentinel", "Initiator", "Controller")
+        roles.forEach { role ->
+            val chip = Chip(this).apply {
+                text = role
+                isCheckable = true
+                isChecked = role == "All"
+                setTextColor(ContextCompat.getColorStateList(context, android.R.color.white))
+                chipBackgroundColor = ContextCompat.getColorStateList(context, R.color.chip_bg_selector)
+            }
+            filterChipGroup.addView(chip)
+        }
+
+        filterChipGroup.setOnCheckedStateChangeListener { group, _ ->
+            val checkedId = group.checkedChipIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val chip = group.findViewById<Chip>(checkedId)
+            val role = chip.text.toString()
+            filterAgents(role)
+        }
+    }
+
+    private fun setupRecyclerView() {
+        adapter = AgentAdapter(AgentData.agents) { agent ->
+            selectedAgent = agent
+            audioProcessor.currentAgent = agent
+            agentInfoText.text = "${agent.emoji}  ${agent.name}"
+            voiceDescText.text = agent.voiceDesc
+            activateBtn.isEnabled = true
+        }
+
+        recyclerView.layoutManager = GridLayoutManager(this, 3)
+        recyclerView.adapter = adapter
+        recyclerView.setHasFixedSize(true)
+    }
+
+    private fun filterAgents(role: String) {
+        val filtered = if (role == "All") AgentData.agents
+        else AgentData.agents.filter { it.role == role }
+
+        // Re-build adapter with filtered list, preserving selection if still visible
+        val newAdapter = AgentAdapter(filtered) { agent ->
+            selectedAgent = agent
+            audioProcessor.currentAgent = agent
+            agentInfoText.text = "${agent.emoji}  ${agent.name}"
+            voiceDescText.text = agent.voiceDesc
+            activateBtn.isEnabled = true
+        }
+        // Try to keep selection
+        val selIdx = filtered.indexOfFirst { it.name == selectedAgent?.name }
+        if (selIdx != -1) newAdapter.selectedPosition = selIdx
+
+        recyclerView.adapter = newAdapter
+        adapter = newAdapter
+    }
+
+    private fun setupActivateButton() {
+        activateBtn.isEnabled = false
+        activateBtn.setOnClickListener {
+            if (isActive) deactivate() else checkPermissionAndActivate()
+        }
+    }
+
+    // ── Activate / Deactivate ─────────────────────────────────────────────────
+
+    private fun checkPermissionAndActivate() {
+        when {
+            ContextCompat.checkSelfPermission(
+                this, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED -> tryActivate()
+
+            else -> permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun tryActivate() {
+        val agent = selectedAgent ?: return
+        val ok = audioProcessor.start()
+        if (!ok) {
+            Toast.makeText(this, "Failed to start audio. Check mic access.", Toast.LENGTH_LONG).show()
+            return
+        }
+        isActive = true
+        activateBtn.text = "⏹  DEACTIVATE"
+        activateBtn.setBackgroundColor(getColor(R.color.deactivate_color))
+        statusText.text = "🔴  LIVE — ${agent.name} voice active"
+        statusText.setTextColor(getColor(R.color.live_red))
+        volumeBar.visibility = View.VISIBLE
+        handler.post(volumeUpdater)
+    }
+
+    private fun deactivate() {
+        audioProcessor.stop()
+        isActive = false
+        handler.removeCallbacks(volumeUpdater)
+        volumeBar.progress = 0
+        volumeBar.visibility = View.INVISIBLE
+        activateBtn.text = "▶  ACTIVATE"
+        activateBtn.setBackgroundColor(getColor(R.color.valorant_red))
+        statusText.text = "⚫  Inactive — Select agent and activate"
+        statusText.setTextColor(getColor(R.color.text_secondary))
+    }
+}

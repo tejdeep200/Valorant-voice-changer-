@@ -1,0 +1,306 @@
+package com.valorant.voicechanger
+
+import android.graphics.Color
+
+/**
+ * Data class representing a Valorant agent with voice effect parameters.
+ *
+ * @param name        Agent display name
+ * @param role        Agent role (Duelist, Sentinel, Initiator, Controller)
+ * @param pitchFactor Pitch multiplier: <1.0 = deeper, >1.0 = higher pitch
+ * @param echoLevel   Echo/reverb mix level 0.0–1.0
+ * @param echoDelayMs Echo delay in milliseconds
+ * @param roboticLevel Ring-modulation "robotic" effect 0.0–1.0
+ * @param color       Card background color (ARGB int)
+ * @param emoji       Display emoji representing the agent
+ * @param voiceDesc   Short description of the voice effect
+ */
+data class Agent(
+    val name: String,
+    val role: String,
+    val pitchFactor: Float,
+    val echoLevel: Float,
+    val echoDelayMs: Int,
+    val roboticLevel: Float,
+    val color: Int,
+    val emoji: String,
+    val voiceDesc: String
+)
+
+object AgentData {
+
+    val agents: List<Agent> = listOf(
+
+        // ─── Duelists ─────────────────────────────────────────────────────────
+        Agent(
+            name = "Jett",
+            role = "Duelist",
+            pitchFactor = 1.20f,
+            echoLevel = 0.10f,
+            echoDelayMs = 40,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#5DADE2"),
+            emoji = "💨",
+            voiceDesc = "High-pitched, breathy Korean accent"
+        ),
+        Agent(
+            name = "Reyna",
+            role = "Duelist",
+            pitchFactor = 1.10f,
+            echoLevel = 0.25f,
+            echoDelayMs = 80,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#9B59B6"),
+            emoji = "👁️",
+            voiceDesc = "Rich, powerful female voice with reverb"
+        ),
+        Agent(
+            name = "Phoenix",
+            role = "Duelist",
+            pitchFactor = 1.10f,
+            echoLevel = 0.15f,
+            echoDelayMs = 55,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#E67E22"),
+            emoji = "🔥",
+            voiceDesc = "Energetic British male voice"
+        ),
+        Agent(
+            name = "Yoru",
+            role = "Duelist",
+            pitchFactor = 1.05f,
+            echoLevel = 0.35f,
+            echoDelayMs = 100,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#1A5276"),
+            emoji = "🌀",
+            voiceDesc = "Cool Japanese voice with depth echo"
+        ),
+        Agent(
+            name = "Neon",
+            role = "Duelist",
+            pitchFactor = 1.22f,
+            echoLevel = 0.08f,
+            echoDelayMs = 35,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#3498DB"),
+            emoji = "⚡",
+            voiceDesc = "Electric, fast Filipino accent"
+        ),
+        Agent(
+            name = "Iso",
+            role = "Duelist",
+            pitchFactor = 0.90f,
+            echoLevel = 0.20f,
+            echoDelayMs = 75,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#2C3E50"),
+            emoji = "🎯",
+            voiceDesc = "Deep, calm confident voice"
+        ),
+
+        // ─── Sentinels ────────────────────────────────────────────────────────
+        Agent(
+            name = "Sage",
+            role = "Sentinel",
+            pitchFactor = 1.05f,
+            echoLevel = 0.35f,
+            echoDelayMs = 150,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#27AE60"),
+            emoji = "🌿",
+            voiceDesc = "Serene, wise voice with soft reverb"
+        ),
+        Agent(
+            name = "Cypher",
+            role = "Sentinel",
+            pitchFactor = 0.90f,
+            echoLevel = 0.28f,
+            echoDelayMs = 110,
+            roboticLevel = 0.10f,
+            color = Color.parseColor("#7F8C8D"),
+            emoji = "🕵️",
+            voiceDesc = "Masked, secretive Moroccan voice"
+        ),
+        Agent(
+            name = "Killjoy",
+            role = "Sentinel",
+            pitchFactor = 1.15f,
+            echoLevel = 0.08f,
+            echoDelayMs = 45,
+            roboticLevel = 0.20f,
+            color = Color.parseColor("#F39C12"),
+            emoji = "🔧",
+            voiceDesc = "Bright German accent with tech tinge"
+        ),
+        Agent(
+            name = "Chamber",
+            role = "Sentinel",
+            pitchFactor = 0.95f,
+            echoLevel = 0.22f,
+            echoDelayMs = 90,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#D4AC0D"),
+            emoji = "🎭",
+            voiceDesc = "Suave, smooth French accent"
+        ),
+        Agent(
+            name = "Deadlock",
+            role = "Sentinel",
+            pitchFactor = 0.95f,
+            echoLevel = 0.15f,
+            echoDelayMs = 70,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#566573"),
+            emoji = "🧊",
+            voiceDesc = "Cool Norwegian female voice"
+        ),
+        Agent(
+            name = "Vyse",
+            role = "Sentinel",
+            pitchFactor = 1.00f,
+            echoLevel = 0.22f,
+            echoDelayMs = 85,
+            roboticLevel = 0.05f,
+            color = Color.parseColor("#8E44AD"),
+            emoji = "🕷️",
+            voiceDesc = "Mysterious, sharp-edged voice"
+        ),
+
+        // ─── Initiators ───────────────────────────────────────────────────────
+        Agent(
+            name = "Sova",
+            role = "Initiator",
+            pitchFactor = 0.90f,
+            echoLevel = 0.20f,
+            echoDelayMs = 95,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#2980B9"),
+            emoji = "🏹",
+            voiceDesc = "Deep Russian hunter voice"
+        ),
+        Agent(
+            name = "Breach",
+            role = "Initiator",
+            pitchFactor = 0.85f,
+            echoLevel = 0.12f,
+            echoDelayMs = 55,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#E74C3C"),
+            emoji = "💥",
+            voiceDesc = "Gruff, powerful Swedish voice"
+        ),
+        Agent(
+            name = "Skye",
+            role = "Initiator",
+            pitchFactor = 1.00f,
+            echoLevel = 0.28f,
+            echoDelayMs = 120,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#16A085"),
+            emoji = "🦅",
+            voiceDesc = "Warm Australian female with reverb"
+        ),
+        Agent(
+            name = "KAY/O",
+            role = "Initiator",
+            pitchFactor = 0.82f,
+            echoLevel = 0.10f,
+            echoDelayMs = 30,
+            roboticLevel = 0.65f,
+            color = Color.parseColor("#00BCD4"),
+            emoji = "🤖",
+            voiceDesc = "Full robot voice with heavy modulation"
+        ),
+        Agent(
+            name = "Fade",
+            role = "Initiator",
+            pitchFactor = 0.90f,
+            echoLevel = 0.45f,
+            echoDelayMs = 160,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#0E6655"),
+            emoji = "🌑",
+            voiceDesc = "Dark, creepy Turkish voice with reverb"
+        ),
+        Agent(
+            name = "Gekko",
+            role = "Initiator",
+            pitchFactor = 1.10f,
+            echoLevel = 0.12f,
+            echoDelayMs = 55,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#2ECC71"),
+            emoji = "🦎",
+            voiceDesc = "Chill Californian surfer voice"
+        ),
+        Agent(
+            name = "Clove",
+            role = "Initiator",
+            pitchFactor = 1.05f,
+            echoLevel = 0.25f,
+            echoDelayMs = 90,
+            roboticLevel = 0.08f,
+            color = Color.parseColor("#AB47BC"),
+            emoji = "☁️",
+            voiceDesc = "Eerie Scottish voice with slight mod"
+        ),
+
+        // ─── Controllers ──────────────────────────────────────────────────────
+        Agent(
+            name = "Brimstone",
+            role = "Controller",
+            pitchFactor = 0.83f,
+            echoLevel = 0.10f,
+            echoDelayMs = 45,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#C0392B"),
+            emoji = "🌫️",
+            voiceDesc = "Deep commanding American military"
+        ),
+        Agent(
+            name = "Viper",
+            role = "Controller",
+            pitchFactor = 0.95f,
+            echoLevel = 0.18f,
+            echoDelayMs = 75,
+            roboticLevel = 0.12f,
+            color = Color.parseColor("#1E8449"),
+            emoji = "☠️",
+            voiceDesc = "Cold, toxic female voice"
+        ),
+        Agent(
+            name = "Omen",
+            role = "Controller",
+            pitchFactor = 0.78f,
+            echoLevel = 0.55f,
+            echoDelayMs = 220,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#6C3483"),
+            emoji = "👻",
+            voiceDesc = "Ultra-deep spectral voice with heavy echo"
+        ),
+        Agent(
+            name = "Astra",
+            role = "Controller",
+            pitchFactor = 1.05f,
+            echoLevel = 0.42f,
+            echoDelayMs = 175,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#8E44AD"),
+            emoji = "✨",
+            voiceDesc = "Cosmic Ghanaian voice with reverb"
+        ),
+        Agent(
+            name = "Harbor",
+            role = "Controller",
+            pitchFactor = 0.90f,
+            echoLevel = 0.32f,
+            echoDelayMs = 130,
+            roboticLevel = 0.00f,
+            color = Color.parseColor("#154360"),
+            emoji = "🌊",
+            voiceDesc = "Proud Indian voice with ocean echo"
+        )
+    )
+}

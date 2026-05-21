@@ -1,0 +1,216 @@
+package com.valorant.voicechanger
+
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.util.Log
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+
+/**
+ * Real-time audio processor that captures from the microphone, applies
+ * Valorant-agent voice effects, and plays the result back through the speaker
+ * (or earpiece).  Route the output to VB-Cable / BlackHole on your PC via
+ * Bluetooth audio sharing for seamless in-game use.
+ */
+class AudioProcessor {
+
+    companion object {
+        private const val TAG = "VVC_AudioProcessor"
+        const val SAMPLE_RATE = 44100
+        const val BUF_FACTOR = 4
+        private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
+        private const val CH_IN = AudioFormat.CHANNEL_IN_MONO
+        private const val CH_OUT = AudioFormat.CHANNEL_OUT_MONO
+
+        // Maximum echo delay buffer: 500 ms
+        private const val ECHO_BUF_SAMPLES = SAMPLE_RATE / 2
+    }
+
+    // ── State ────────────────────────────────────────────────────────────────
+
+    @Volatile private var running = false
+    private var processingThread: Thread? = null
+
+    private var record: AudioRecord? = null
+    private var track: AudioTrack? = null
+
+    @Volatile var currentAgent: Agent? = null
+
+    // Echo delay line – circular buffer
+    private val echoBuffer = ShortArray(ECHO_BUF_SAMPLES)
+    private var echoWritePos = 0
+
+    // Volume meter (0.0–1.0) observable by UI
+    @Volatile var volumeLevel: Float = 0f
+
+    // ── Public API ───────────────────────────────────────────────────────────
+
+    fun start(): Boolean {
+        if (running) return true
+
+        val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CH_IN, ENCODING)
+        if (minBuf == AudioRecord.ERROR_BAD_VALUE || minBuf == AudioRecord.ERROR) {
+            Log.e(TAG, "getMinBufferSize failed")
+            return false
+        }
+        val bufSize = minBuf * BUF_FACTOR
+
+        record = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            SAMPLE_RATE, CH_IN, ENCODING, bufSize
+        )
+        if (record?.state != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioRecord init failed")
+            record?.release(); record = null
+            return false
+        }
+
+        track = AudioTrack(
+            AudioManager.STREAM_VOICE_CALL,
+            SAMPLE_RATE, CH_OUT, ENCODING,
+            bufSize, AudioTrack.MODE_STREAM
+        )
+        if (track?.state != AudioTrack.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioTrack init failed")
+            record?.release(); record = null
+            track?.release();  track = null
+            return false
+        }
+
+        echoBuffer.fill(0)
+        echoWritePos = 0
+        running = true
+        record?.startRecording()
+        track?.play()
+
+        processingThread = Thread(::processingLoop, "VVC-Processing").apply {
+            priority = Thread.MAX_PRIORITY
+            start()
+        }
+        return true
+    }
+
+    fun stop() {
+        running = false
+        processingThread?.join(2000)
+        processingThread = null
+        safeRelease()
+        volumeLevel = 0f
+    }
+
+    // ── Core loop ────────────────────────────────────────────────────────────
+
+    private fun processingLoop() {
+        val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CH_IN, ENCODING)
+        val bufSize = minBuf * BUF_FACTOR / 2   // in shorts
+        val readBuf = ShortArray(bufSize)
+
+        while (running) {
+            val read = record?.read(readBuf, 0, readBuf.size) ?: break
+            if (read <= 0) continue
+
+            // Update volume meter
+            volumeLevel = calcVolume(readBuf, read)
+
+            val agent = currentAgent
+            val out: ShortArray = if (agent != null) {
+                applyEffects(readBuf, read, agent)
+            } else {
+                readBuf.copyOf(read)
+            }
+
+            // Pitch shift via AudioTrack playback rate
+            if (agent != null) {
+                val targetRate = (SAMPLE_RATE * agent.pitchFactor).roundToInt()
+                    .coerceIn(1, SAMPLE_RATE * 2)
+                track?.playbackRate = targetRate
+            } else {
+                track?.playbackRate = SAMPLE_RATE
+            }
+
+            track?.write(out, 0, out.size)
+        }
+    }
+
+    // ── Effect chain ─────────────────────────────────────────────────────────
+
+    private fun applyEffects(input: ShortArray, len: Int, agent: Agent): ShortArray {
+        var buf = input.copyOf(len)
+
+        if (agent.echoLevel > 0f) {
+            buf = applyEcho(buf, agent.echoDelayMs, agent.echoLevel)
+        }
+        if (agent.roboticLevel > 0f) {
+            buf = applyRobotic(buf, agent.roboticLevel)
+        }
+
+        return buf
+    }
+
+    /**
+     * Feedback comb-filter echo.
+     * Produces a realistic room / reverb feel at longer delays.
+     */
+    private fun applyEcho(input: ShortArray, delayMs: Int, level: Float): ShortArray {
+        val delaySamples = (SAMPLE_RATE.toLong() * delayMs / 1000)
+            .toInt()
+            .coerceIn(1, ECHO_BUF_SAMPLES - 1)
+
+        val output = ShortArray(input.size)
+        for (i in input.indices) {
+            // Read from delay line
+            val readPos = Math.floorMod(echoWritePos - delaySamples, ECHO_BUF_SAMPLES)
+            val delayed = echoBuffer[readPos]
+
+            val mixed = (input[i] + delayed * level).toInt().coerceIn(-32768, 32767)
+            output[i] = mixed.toShort()
+
+            // Write dry + feedback into delay line
+            val feedback = (input[i] * 0.8f + delayed * level * 0.5f)
+                .toInt().coerceIn(-32768, 32767).toShort()
+            echoBuffer[echoWritePos] = feedback
+            echoWritePos = (echoWritePos + 1) % ECHO_BUF_SAMPLES
+        }
+        return output
+    }
+
+    /**
+     * Ring modulation creates a metallic / robotic timbre by multiplying the
+     * signal with a carrier sine wave at ~80 Hz.
+     */
+    private fun applyRobotic(input: ShortArray, level: Float): ShortArray {
+        val carrierHz = 80.0
+        val dry = 1f - level
+        val output = ShortArray(input.size)
+        for (i in input.indices) {
+            val carrier = cos(2.0 * PI * carrierHz * i / SAMPLE_RATE).toFloat()
+            val roboticSample = input[i] * carrier
+            val mixed = (roboticSample * level + input[i] * dry).toInt()
+                .coerceIn(-32768, 32767)
+            output[i] = mixed.toShort()
+        }
+        return output
+    }
+
+    // ── Utilities ────────────────────────────────────────────────────────────
+
+    private fun calcVolume(buf: ShortArray, len: Int): Float {
+        var sum = 0.0
+        for (i in 0 until len) sum += abs(buf[i].toInt())
+        return (sum / len / 32768.0).toFloat().coerceIn(0f, 1f)
+    }
+
+    private fun safeRelease() {
+        try { record?.stop() } catch (_: Exception) {}
+        try { record?.release() } catch (_: Exception) {}
+        record = null
+        try { track?.stop() } catch (_: Exception) {}
+        try { track?.release() } catch (_: Exception) {}
+        track = null
+    }
+}
